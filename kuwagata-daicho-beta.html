@@ -372,6 +372,8 @@ label.unit.days::after { bottom: 9px; }
 .lbl-ex col.c-k { width: 9.5mm; } .lbl-ex col.c-d { width: 16.5mm; } .lbl-ex col.c-g { width: 10mm; } .lbl-ex col.c-b { width: 15mm; }
 .lbl-ex th, .lbl-ex td { border: .2mm solid #8a948c; padding: 0 .8mm; height: 3.95mm; text-align: center; font-weight: 400; font-family: var(--f-data); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lbl-ex td.l { text-align: left; font-family: var(--f-body); }
+/* 日付の欄（2列目）：iPhoneの印刷で文字が大きくて切れるので、少し小さくして余白をつめる（2026-12-06） */
+.lbl-ex td:nth-child(2) { font-size: 6.4pt; padding: 0 .3mm; letter-spacing: -.02em; }
 .lbl-ex th { color: #3d4640; font-family: var(--f-body); font-size: 6.6pt; text-align: left; }
 .lbl-ex tr.hd th { height: 3.2mm; color: #5d6860; font-size: 6.2pt; text-align: center; }
 .lbl-ex .k { color: #5d6860; font-size: 6.4pt; margin-right: 1mm; }
