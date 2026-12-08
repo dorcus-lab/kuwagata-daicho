@@ -366,6 +366,11 @@ label.unit.days::after { bottom: 9px; }
 .lbl-stage { margin-left: auto; font-size: 8.2pt; color: #5d6860; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .lbl-line { color: #1a1e1b; font-family: var(--f-data); font-weight: 700; font-size: 10pt; }
 .lbl-sp { font-weight: 700; font-size: 8.6pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 種類・産地が長いときは、産地だけ文字を小さくして2行まで折り返す（2026-12-08）。種類の大きさは変えない。
+   2行目は産地の書き始めの位置にそろえる（左に種類、右に産地の欄）。それでも入らない分は2行目の終わりを「…」にする */
+.lbl-sp.two { display: flex; align-items: center; gap: 0; white-space: normal; text-overflow: clip; }
+.lbl-sp.two .sp-head { flex: none; white-space: nowrap; }
+.lbl-sp.two .loc { flex: 1; min-width: 0; font-size: 7pt; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .lbl-par { display: grid; grid-template-columns: 1fr 1fr; gap: 2mm; font-family: var(--f-data); font-size: 7.4pt; }
 .lbl-par span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lbl-ex { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 7.4pt; }
@@ -3767,6 +3772,15 @@ function labelOpts() {
   document.querySelectorAll("[data-lbopt]").forEach(c => { const [m, k] = c.dataset.lbopt.split("|"); o[m][k] = c.checked; });
   return o;
 }
+// 種類・産地の行。1行に入らない長さのときは「two」を付けて、産地だけ小さい文字にして2行にする（2026-12-08 あっきーさんの希望。種類・累代の大きさは変えない）
+// 長さは全角を1、半角を0.55として数える。1行に入るのは、QRコードがあると約26、無いと約30（少し余裕をみて25・29で切り替える）
+function lblSpHtml(parts, loc, qr) {
+  const head = parts.filter(Boolean).join(" ・ ");
+  const t = [head, loc].filter(Boolean).join(" ・ ");
+  const w = [...t].reduce((s, c) => s + (/[\u0000-ÿ｡-ﾟ]/.test(c) ? .55 : 1), 0);
+  if (!loc || w <= (qr ? 25 : 29)) return `<div class="lbl-sp">${esc(t)}</div>`;
+  return `<div class="lbl-sp two">${head ? `<span class="sp-head">${esc(head + " ・ ")}</span>` : ""}<span class="loc">${esc(loc)}</span></div>`;
+}
 // 販売用ラベル：大きさ・羽化日を大きく、種類・累代・産地・種親・ブリーダー名。交換の記録と添加剤は出さない
 function saleLabelCell(b, o) {
   const f = o.sale, sz = typeof b.sizeMm === "number" ? b.sizeMm.toFixed(1) + "mm" : "";
@@ -3774,7 +3788,7 @@ function saleLabelCell(b, o) {
   const big = [f.size ? ["大きさ", sz] : null, f.eclosion ? ["羽化日", shortDate(b.eclosionDate)] : null, f.head && b.headWidth ? ["頭幅", b.headWidth + "mm"] : null].filter(Boolean);
   return `<div class="lbl">
     <div class="slb-head"><span class="lbl-name">${esc(nameOf(b))}</span>${b.sex === "♂" ? '<span class="lbl-sex m">♂</span>' : b.sex === "♀" ? '<span class="lbl-sex f">♀</span>' : ""}${f.logo ? `<span class="brand-name">${esc(brandText())}</span>${brandLogo()}` : ""}</div>
-    <div class="lbl-sp">${esc([b.species, ...(f.lineLoc ? [b.line, b.locality] : [])].filter(Boolean).join(" ・ "))}</div>
+    ${lblSpHtml([b.species, f.lineLoc ? b.line : ""], f.lineLoc ? b.locality : "", false)}
     ${big.length ? `<div class="slb-big">${big.map(([k, v]) => `<div><span class="k">${k}</span><span class="v">${esc(v || "")}</span></div>`).join("")}</div>` : ""}
     ${f.parents && par ? `<div class="slb-sub">種親 ${esc(par)}</div>` : ""}
     ${f.breeder ? `<div class="slb-sub">Breeder：${esc(b.breeder || state.masters.breederName || BRAND)}</div>` : ""}
@@ -3801,7 +3815,7 @@ function labelCell(b, o = labelOpts()) {
   const qr = o.mgmt.qr && b.id ? `<div class="lbl-qr">${qrFor("b=" + b.id)}</div>` : "";
   return `<div class="lbl${qr ? " has-qr" : ""}">${qr}
     <div class="lbl-head"><span class="lbl-name">${esc(nameOf(b))}</span>${b.sex === "♂" ? '<span class="lbl-sex m">♂</span>' : b.sex === "♀" ? '<span class="lbl-sex f">♀</span>' : ""}${isAdult(b) && b.sizeMm ? `<span class="lbl-size">${esc(b.sizeMm + "mm")}</span>` : ""}<span class="lbl-stage">${b.line ? `<b class="lbl-line">${esc(b.line)}</b>` : ""}${esc((adultNote + nextNote).replace(/^ ・ /, b.line ? " ・ " : ""))}</span></div>
-    <div class="lbl-sp">${esc([b.species, b.locality].filter(Boolean).join(" ・ "))}</div>
+    ${lblSpHtml([b.species], b.locality, !!qr)}
     <div class="lbl-par"><span>♂ ${esc(parent(b.fatherName, b.fatherSize))}</span><span>♀ ${esc(parent(b.motherName, b.motherSize))}</span></div>
     <table class="lbl-ex">
       <colgroup><col class="c-k"><col class="c-d"><col class="c-g"><col><col class="c-b"></colgroup>
@@ -4918,6 +4932,14 @@ $("spFilter").addEventListener("change", e => { state.species = e.target.value; 
 // 表示のしかたと並び順はこの端末に覚えておく
 try { const v = JSON.parse(meta.get("listView") || "{}"); if (v.mode) state.listMode = v.mode; if (v.sort) state.sort = v.sort; } catch {}
 const rememberListView = () => meta.set("listView", JSON.stringify({ mode: state.listMode, sort: state.sort }));
+// iPhoneの日付の「リセット」は、画面を開いたときの日付に戻すだけで、空にならない（2026-12-08）。
+// 日付の欄を触ったときに「最初の値」を空にしておき、リセットで空になるようにする（今の日付はそのまま残す）
+const clearDateDefault = e => {
+  const el = e.target;
+  if (el && el.type === "date" && el.defaultValue) { const v = el.value; el.defaultValue = ""; el.value = v; }
+};
+document.addEventListener("pointerdown", clearDateDefault, true);
+document.addEventListener("focusin", clearDateDefault, true);
 document.addEventListener("input", e => {
   markDirty(e.target);
   if (["kPrefix", "kStart", "kCount"].includes(e.target.id)) updateKidsPreview();
